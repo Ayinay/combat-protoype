@@ -21,7 +21,7 @@ public class HeavyPunch
 [RequireComponent(typeof(CharacterController), typeof(Health), typeof(EnemyAnimator))]
 public class EnemyAI : MonoBehaviour
 {
-    enum State { Approach, Circle, Attack, Stunned, Dizzy, Down, Grabbed }
+    enum State { Approach, Circle, Attack, Stunned, Dizzy, Down }
 
     [Header("Attack Type")]
     [SerializeField] AttackKind attackKind = AttackKind.LightKick;
@@ -367,8 +367,8 @@ public class EnemyAI : MonoBehaviour
 
         if (!health.IsDead)
         {
-            // While grabbed by a paired counter, or knocked down, normal hits are ignored
-            if (state == State.Grabbed || state == State.Down) return;
+            // While knocked down, normal hits are ignored
+            if (state == State.Down) return;
 
             // Dizzy ones are only re-staggered by heavy hits and knockdowns
             if (state == State.Dizzy &&
@@ -427,14 +427,13 @@ public class EnemyAI : MonoBehaviour
         EnterCircle();
     }
 
-    // playFall = false: the enemy is already lying down (after a paired takedown), so don't play the fall
-    IEnumerator DownRoutine(float lyingTime, bool playFall = true)
+    IEnumerator DownRoutine(float lyingTime)
     {
         state = State.Down;
         health.IsDown = true;
         CanBeStomped = false;
         downTimer = lyingTime;
-        if (playFall) enemyAnimator.PlayReaction(HitType.Launch);
+        enemyAnimator.PlayReaction(HitType.Launch);
 
         // Lie there. Once the fall has settled, the player may stomp (each stomp extends the time)
         float elapsed = 0f;
@@ -475,37 +474,6 @@ public class EnemyAI : MonoBehaviour
     public void OnStomped()
     {
         downTimer = Mathf.Max(downTimer, stompExtendTime);
-    }
-
-    // ---------- Paired counters (e.g. the takedown) ----------
-
-    // The player starts a paired counter: the enemy stops acting and can't be hurt by normal hits
-    public void BeginGrab()
-    {
-        if (routine != null) StopCoroutine(routine);
-        routine = null;
-
-        CanBeCountered = false;
-        CanBeStomped = false;
-        CurrentCounterId = "";
-        ReleaseToken();
-        health.ClearTint();
-
-        health.IsDown = true;   // normal attacks skip it, and a kill leaves it lying in its pose
-        state = State.Grabbed;
-    }
-
-    // Both characters are lined up: play the enemy's half of the pair
-    public void PlayPairedVictim(string stateName)
-    {
-        enemyAnimator.PlayState(stateName, 0.05f);
-    }
-
-    // The pair is over: the enemy lies there (stomp window), then gets up
-    public void EndGrab(float lyingTime)
-    {
-        if (state != State.Grabbed || health.IsDead) return;
-        routine = StartCoroutine(DownRoutine(lyingTime, false));
     }
 
     // ---------- Helpers ----------

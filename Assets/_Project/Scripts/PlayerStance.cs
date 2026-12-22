@@ -1,29 +1,24 @@
-using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Tracks whether the player is standing or in battle stance.
-[RequireComponent(typeof(PlayerMovement), typeof(PlayerHealth))]
+//  - Any combat button (or getting hurt) enters battle stance.
+//  - Running (RT / Left Shift, handled in PlayerMovement), dying, or going a few seconds
+//    without a combat action leaves it.
+[RequireComponent(typeof(PlayerHealth))]
 public class PlayerStance : MonoBehaviour
 {
     [SerializeField] float stanceTimeout = 6f;  // seconds without a combat action before dropping back to standing
 
     public bool InBattle { get; private set; }
-    public event Action<bool> OnEntered;        // true = play the transition clip (button toggle), false = just blend
 
-    InputAction toggleAction, combatAction;
-    PlayerMovement movement;
+    InputAction combatAction;
     PlayerHealth health;
     float idleTimer;
 
     void Awake()
     {
-        movement = GetComponent<PlayerMovement>();
         health = GetComponent<PlayerHealth>();
-
-        toggleAction = new InputAction("Stance", InputActionType.Button);
-        toggleAction.AddBinding("<Gamepad>/rightStickPress");
-        toggleAction.AddBinding("<Keyboard>/v");
 
         // Any combat button pulls you into stance
         combatAction = new InputAction("AnyCombat", InputActionType.Button);
@@ -41,7 +36,6 @@ public class PlayerStance : MonoBehaviour
 
     void OnEnable()
     {
-        toggleAction.Enable();
         combatAction.Enable();
         health.OnDamaged += OnHurt;
         health.OnKnockedDown += OnKnockedDown;
@@ -49,48 +43,40 @@ public class PlayerStance : MonoBehaviour
 
     void OnDisable()
     {
-        toggleAction.Disable();
         combatAction.Disable();
         health.OnDamaged -= OnHurt;
         health.OnKnockedDown -= OnKnockedDown;
     }
 
-    void OnHurt() => SetBattle(true, false);
-    void OnKnockedDown(Vector3 knockback) => SetBattle(true, false);
+    void OnHurt() => SetBattle(true);
+    void OnKnockedDown(Vector3 knockback) => SetBattle(true);
 
     void Update()
     {
         if (health.IsDead)
         {
-            SetBattle(false, false);
+            SetBattle(false);
             return;
         }
 
         if (combatAction.WasPressedThisFrame())
         {
-            SetBattle(true, false);
+            SetBattle(true);
             idleTimer = 0f;
-        }
-        else if (toggleAction.WasPressedThisFrame() && movement.CanMove)
-        {
-            SetBattle(!InBattle, true);
         }
 
         if (InBattle)
         {
             idleTimer += Time.deltaTime;
-            if (idleTimer >= stanceTimeout) SetBattle(false, false);
+            if (idleTimer >= stanceTimeout) SetBattle(false);
         }
     }
 
     public void NotifyAction() => idleTimer = 0f;
 
-    public void SetBattle(bool value, bool playTransition)
+    public void SetBattle(bool value)
     {
         idleTimer = 0f;
-        if (InBattle == value) return;
-
         InBattle = value;
-        if (value) OnEntered?.Invoke(playTransition);
     }
 }

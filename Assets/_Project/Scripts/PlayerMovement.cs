@@ -17,13 +17,10 @@ public class PlayerMovement : MonoBehaviour
 
     [Header("General")]
     [SerializeField] float turnSpeed = 720f;
-    [SerializeField] float pivotTurnSpeed = 300f;        // slower turn while a pivot animation plays
     [SerializeField] float gravity = -20f;
 
     public bool CanMove { get; set; } = true;
     public Vector3 InputDirection { get; private set; }   // camera-relative, ignores CanMove
-    public Transform FocusTarget { get; set; }            // lock-on target (set by PlayerTargeting); null = not locked
-    public float PivotUntil { get; set; }                 // while Time.time is below this, stand still and turn slowly
 
     CharacterController controller;
     PlayerStance stance;
@@ -90,25 +87,21 @@ public class PlayerMovement : MonoBehaviour
         bool moving = CanMove && tilt >= 0.1f;
         bool runHeld = runAction.IsPressed();
         bool inBattle = stance != null && stance.InBattle;
-        bool lockedOn = FocusTarget != null;
-        bool pivoting = Time.time < PivotUntil;
 
         // RT drops you out of battle stance: on press, or when held while moving
         if (inBattle && CanMove && (runAction.WasPressedThisFrame() || (runHeld && moving)))
         {
-            stance.SetBattle(false, false);
+            stance.SetBattle(false);
             inBattle = false;
         }
 
-        // Target speed: stand still while pivoting, steps in stance, run while RT is held, otherwise a stick-scaled walk
+        // Target speed: steps in stance, run while RT is held, otherwise a stick-scaled walk
         float targetSpeed = 0f;
         if (moving)
         {
             moveDir = wish / tilt;
 
-            if (pivoting)
-                targetSpeed = 0f;
-            else if (inBattle)
+            if (inBattle)
                 targetSpeed = battleStepSpeed * Mathf.Clamp01(tilt);
             else if (runHeld)
                 targetSpeed = runSpeed;
@@ -120,12 +113,10 @@ public class PlayerMovement : MonoBehaviour
         else currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed,
                                               (targetSpeed > currentSpeed ? acceleration : deceleration) * dt);
 
-        // Turning
+        // Turning: in battle stance face the nearest enemy, otherwise face where you're walking
         if (CanMove)
         {
-            if (pivoting && lockedOn) TurnToward(DirToFocus(), pivotTurnSpeed);
-            else if (inBattle) FaceInBattle(moving);
-            else if (lockedOn && !runHeld) TurnToward(DirToFocus());   // walking strafe around the target
+            if (inBattle) FaceInBattle(moving);
             else if (moving) TurnToward(moveDir);
         }
 
@@ -137,26 +128,11 @@ public class PlayerMovement : MonoBehaviour
         controller.Move(velocity * dt);
     }
 
-    Vector3 DirToFocus()
-    {
-        if (FocusTarget == null) return transform.forward;
-        Vector3 to = FocusTarget.position - transform.position;
-        to.y = 0f;
-        return to;
-    }
-
     // Battle stance facing:
-    //  - locked on: always face the target
-    //  - an enemy in range: face it (after a short hold following any action)
+    //  - an enemy in range: face the nearest one (after a short hold following any action)
     //  - no enemy: keep the current facing, and only turn if the player is actually moving
     void FaceInBattle(bool moving)
     {
-        if (FocusTarget != null)
-        {
-            TurnToward(DirToFocus());
-            return;
-        }
-
         if (Time.time < holdFacingUntil) return;
 
         Transform focus = GetAutoFocus();
@@ -172,12 +148,11 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
-    void TurnToward(Vector3 dir, float speed = -1f)
+    void TurnToward(Vector3 dir)
     {
         if (dir.sqrMagnitude < 0.0001f) return;
-        float s = speed > 0f ? speed : turnSpeed;
         transform.rotation = Quaternion.RotateTowards(
-            transform.rotation, Quaternion.LookRotation(dir), s * Time.deltaTime);
+            transform.rotation, Quaternion.LookRotation(dir), turnSpeed * Time.deltaTime);
     }
 
     // Nearest living, standing enemy within range (re-checked a few times per second)

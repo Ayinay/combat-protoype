@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -32,23 +31,17 @@ public class CounterMove
     public string name = "Counter";
     public string id = "HeavyRight";                // matches the enemy attack's Counter ID
     public string animState = "Uppercut";           // the Animator state the player plays
-    public HitType hitType = HitType.HeavyHead;     // the reaction the enemy plays (unpaired counters)
+    public HitType hitType = HitType.HeavyHead;     // the reaction the enemy plays
     public bool useHitEvent = false;                // true: damage waits for the "OnHitFrame" event in the clip
     public float impactDelay = 0.16f;               // used when Use Hit Event is off: wait this long after arriving
     public float stopDistance = 1.1f;               // how close you end up to the enemy
     public float lungeSpeed = 45f;
-    public float damage = 25f;                      // (paired: damage of EACH hit event)
+    public float damage = 25f;
     public float knockback = 3f;
     public float recovery = 0.35f;
     public float hitStopTime = 0.12f;
     public float shakeAmount = 0.30f;
 
-    [Header("Paired counters only (leave Victim State empty for a normal counter)")]
-    public string victimState = "";                 // the Animator state the ENEMY plays, in sync with Anim State
-    public float pairDuration = 3f;                 // how long the pair lasts: (clip End - Start) / 30, same for both clips
-    public float pairStandDistance = 1.0f;          // distance between the two characters when the pair starts
-    public float pairSideOffset = 0f;               // sideways shift of the player at the start (right is positive)
-    public float pairLyingTime = 2.5f;              // how long the enemy stays down afterwards (the stomp window)
 }
 
 [RequireComponent(typeof(PlayerMovement), typeof(PlayerHealth), typeof(PlayerAnimator))]
@@ -115,7 +108,6 @@ public class PlayerCombat : MonoBehaviour
     PlayerMovement movement;
     PlayerHealth playerHealth;
     PlayerAnimator playerAnimator;
-    PlayerTargeting targeting;
     CharacterController controller;
     State state = State.Idle;
     Coroutine action;
@@ -124,13 +116,8 @@ public class PlayerCombat : MonoBehaviour
     char bufferedInput;            // one remembered press ('X' or 'Y'), '\0' = none
     float lastAttackEndTime;
     bool hitEventReceived;
-    int hitEventCount;             // how many OnHitFrame events have arrived (paired counters can have several)
     float pendingCounterUntil;     // a counter press waiting for its window to open (0 = none)
     CounterMove lastCounterUsed;   // the counter used last time (so the same one isn't picked twice in a row)
-
-    EnemyAI pairTarget;                                  // the enemy in a paired counter right now
-    CharacterController pairController;
-    readonly List<CharacterController> pairIgnored = new List<CharacterController>();
 
     EnemyAI stompCandidate;
     float stompTimer;
@@ -169,7 +156,6 @@ public class PlayerCombat : MonoBehaviour
         movement = GetComponent<PlayerMovement>();
         playerHealth = GetComponent<PlayerHealth>();
         playerAnimator = GetComponent<PlayerAnimator>();
-        targeting = GetComponent<PlayerTargeting>();   // optional
         controller = GetComponent<CharacterController>();
 
         if (moves == null || moves.Length == 0) moves = DefaultMoves();
@@ -219,7 +205,6 @@ public class PlayerCombat : MonoBehaviour
     public void OnAnimationHit()
     {
         hitEventReceived = true;
-        hitEventCount++;
     }
 
     void Update()
@@ -294,7 +279,6 @@ public class PlayerCombat : MonoBehaviour
         bufferedInput = '\0';
         hitEventReceived = false;
         playerHealth.SetInvincible(false);
-        FinishPair(1.5f);   // if a paired counter was interrupted, release the enemy and restore collisions
         state = State.Idle;
     }
 
@@ -520,19 +504,7 @@ public class PlayerCombat : MonoBehaviour
 
     Health FindTarget()
     {
-        // Locked on: attack the locked target
-        if (targeting != null && targeting.IsLocked && targeting.Target != null)
-        {
-            Health locked = targeting.Target;
-            if (!locked.IsDead && !locked.IsDown)
-            {
-                Vector3 d = locked.transform.position - transform.position;
-                d.y = 0f;
-                if (d.magnitude <= targetRange) return locked;
-            }
-        }
-
-        // Otherwise: freeflow, the enemy closest to where you're pushing
+        // Freeflow: the enemy closest to where you're pushing (or in front of you if you're not pushing)
         Vector3 aim = movement.InputDirection.sqrMagnitude > 0.01f
             ? movement.InputDirection.normalized
             : transform.forward;
@@ -758,13 +730,6 @@ public class PlayerCombat : MonoBehaviour
     {
         CounterMove special = FindSpecialCounter(target.CurrentCounterId);
 
-        // A paired counter (a takedown or throw): both characters play matching animations
-        if (special != null && !string.IsNullOrEmpty(special.victimState))
-        {
-            yield return PairedCounter(target, special);
-            yield break;
-        }
-
         state = State.Counter;
         movement.CanMove = false;
         playerHealth.SetInvincible(true);
@@ -826,146 +791,6 @@ public class PlayerCombat : MonoBehaviour
         movement.CanMove = true;
         state = State.Idle;
         action = null;
-    }
-
-    // ---------- Paired counter (takedown / throw) ----------
-
-    // Both characters line up exactly, play their matching clips, and the enemy is left lying down for a stomp
-    IEnumerator PairedCounter(EnemyAI target, CounterMove c)
-    {
-        state = State.Counter;
-        movement.CanMove = false;
-        playerHealth.SetInvincible(true);
-
-        // The bodies overlap during the pair, and other enemies must not push either of them,
-        // so the player and the grabbed enemy ignore every enemy's collider until it's over
-        pairTarget = target;
-        pairController = target.GetComponent<CharacterController>();
-        SetPairCollisions(true);
-
-        target.BeginGrab();
-
-        // Line up: stand at the start distance in front of the enemy, facing each other
-        Vector3 toEnemy = target.transform.position - transform.position;
-        toEnemy.y = 0f;
-        Vector3 dir = toEnemy.sqrMagnitude > 0.001f ? toEnemy.normalized : transform.forward;
-        Vector3 right = Vector3.Cross(Vector3.up, dir);
-
-        Vector3 stand = target.transform.position - dir * c.pairStandDistance + right * c.pairSideOffset;
-        Vector3 move = stand - transform.position;
-        move.y = 0f;
-
-        transform.rotation = Quaternion.LookRotation(dir);
-        target.transform.rotation = Quaternion.LookRotation(-dir);
-        if (move.sqrMagnitude > 0.0001f)
-            yield return Lunge(move.normalized, move.magnitude, c.lungeSpeed);
-
-        // Snap to the exact starting spot, so every run begins at the same distance
-        SnapTo(stand);
-
-        // Both clips start together
-        hitEventReceived = false;
-        hitEventCount = 0;
-        int handled = 0;
-        playerAnimator.PlayMove(c.animState, false);
-        target.PlayPairedVictim(c.victimState);
-
-        // Play the pair; every hit event deals damage
-        float t = 0f;
-        while (t < c.pairDuration)
-        {
-            t += Time.deltaTime;
-
-            while (hitEventCount > handled)
-            {
-                handled++;
-                PairHit(target, c);
-            }
-            yield return null;
-        }
-
-        // No events in the clip? Still deal the damage once, at the end
-        if (handled == 0) PairHit(target, c);
-
-        // If the two ended up overlapping, step apart before collisions come back
-        if (target != null)
-        {
-            Vector3 apart = transform.position - target.transform.position;
-            apart.y = 0f;
-            float d = apart.magnitude;
-            if (d < 1.1f) controller.Move((d > 0.01f ? apart / d : -dir) * (1.1f - d));
-        }
-
-        FinishPair(c.pairLyingTime);
-
-        playerHealth.SetInvincible(false);
-        playerAnimator.EndMove();
-        movement.CanMove = true;
-        state = State.Idle;
-        action = null;
-    }
-
-    void SnapTo(Vector3 position)
-    {
-        position.y = transform.position.y;
-        controller.enabled = false;   // a CharacterController has to be off to be teleported
-        transform.position = position;
-        controller.enabled = true;
-    }
-
-    void PairHit(EnemyAI target, CounterMove c)
-    {
-        if (target == null) return;
-
-        Health h = target.GetComponent<Health>();
-        if (h == null || h.IsDead) return;
-
-        bool kill = h.TakeDamage(c.damage, Vector3.zero, HitType.Body);
-        HitFeedback(kill ? c.hitStopTime * 1.5f : c.hitStopTime, kill ? c.shakeAmount * 1.5f : c.shakeAmount);
-    }
-
-    // Switches collisions off (or back on) between the player / grabbed enemy and every enemy
-    void SetPairCollisions(bool ignore)
-    {
-        if (ignore)
-        {
-            pairIgnored.Clear();
-            foreach (EnemyAI e in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None))
-            {
-                CharacterController cc = e.GetComponent<CharacterController>();
-                if (cc == null || !cc.enabled) continue;
-
-                Physics.IgnoreCollision(controller, cc, true);
-                if (pairController != null && cc != pairController)
-                    Physics.IgnoreCollision(pairController, cc, true);
-
-                pairIgnored.Add(cc);
-            }
-        }
-        else
-        {
-            foreach (CharacterController cc in pairIgnored)
-            {
-                if (cc == null) continue;
-
-                Physics.IgnoreCollision(controller, cc, false);
-                if (pairController != null && cc != pairController)
-                    Physics.IgnoreCollision(pairController, cc, false);
-            }
-            pairIgnored.Clear();
-        }
-    }
-
-    // Ends a paired counter (or cleans up after an interrupted one): collisions back on, enemy lies down
-    void FinishPair(float lyingTime)
-    {
-        if (pairTarget == null && pairController == null && pairIgnored.Count == 0) return;
-
-        SetPairCollisions(false);
-        if (pairTarget != null) pairTarget.EndGrab(lyingTime);
-
-        pairController = null;
-        pairTarget = null;
     }
 
     // Counter pressed with nothing to counter: short lockout (you can still move)
