@@ -5,6 +5,10 @@ public class EnemyAnimator : MonoBehaviour
 {
     [SerializeField] Animator animator;
 
+    [Header("Lying-down reactions (Animator state names). A missing state falls back to the normal fall.")]
+    [SerializeField] string sweepReactionState = "HitSweep";   // played when a leg sweep knocks the enemy down
+    [SerializeField] string stompReactionState = "HitStomp";   // played each time a stomp lands on the downed enemy
+
     static readonly int MoveXHash = Animator.StringToHash("MoveX");
     static readonly int MoveZHash = Animator.StringToHash("MoveZ");
     static readonly int AttackHash = Animator.StringToHash("Attack");
@@ -23,6 +27,7 @@ public class EnemyAnimator : MonoBehaviour
 
     Health health;
     Vector3 lastPosition;
+    bool warnedSweep, warnedStomp;
 
     void Awake()
     {
@@ -132,8 +137,24 @@ public class EnemyAnimator : MonoBehaviour
                 animator.SetTrigger(HitHeavyHash);
                 break;
 
-            case HitType.Launch:
             case HitType.KnockDown:
+                // Leg sweep: its own fall if the Animator has one, otherwise the normal fall
+                if (HasStateNamed(sweepReactionState))
+                {
+                    animator.CrossFadeInFixedTime(sweepReactionState, 0.05f);
+                }
+                else
+                {
+                    if (!warnedSweep)
+                    {
+                        warnedSweep = true;
+                        Debug.LogWarning($"EnemyAnimator: no state named '{sweepReactionState}', using the normal fall for the leg sweep.");
+                    }
+                    animator.SetTrigger(LaunchHash);
+                }
+                break;
+
+            case HitType.Launch:
                 animator.SetTrigger(LaunchHash);
                 break;
 
@@ -143,12 +164,42 @@ public class EnemyAnimator : MonoBehaviour
         }
     }
 
+    // A stomp landed on the downed enemy: play the reaction from the start (again, if it was already playing)
+    public void PlayStompReaction()
+    {
+        if (animator == null) return;
+
+        if (!HasStateNamed(stompReactionState))
+        {
+            if (!warnedStomp)
+            {
+                warnedStomp = true;
+                Debug.LogWarning($"EnemyAnimator: no state named '{stompReactionState}', so the stomp has no reaction animation.");
+            }
+            return;
+        }
+
+        ClearTriggers();
+        animator.CrossFadeInFixedTime(stompReactionState, 0.05f, 0, 0f);
+    }
+
+    // True while the stomp reaction is still playing, so the enemy doesn't get up in the middle of it
+    public bool IsPlayingStompReaction
+    {
+        get
+        {
+            if (animator == null) return false;
+            AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
+            return info.IsName(stompReactionState) && info.normalizedTime < 0.95f;
+        }
+    }
+
     public void PlayRecover()
     {
         if (animator != null) animator.SetTrigger(RecoverHash);
     }
 
-    // Plays the get-up by name, so it works from any lying pose (the fall, a paired takedown, ...)
+    // Plays the get-up by name, so it works from any lying pose (the fall, the sweep, a stomp reaction, ...)
     public void PlayGetUp()
     {
         if (animator == null) return;

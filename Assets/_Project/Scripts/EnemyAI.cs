@@ -444,8 +444,8 @@ public class EnemyAI : MonoBehaviour
 
         switch (type)
         {
-            case HitType.Launch:    routine = StartCoroutine(DownRoutine(downTime)); break;
-            case HitType.KnockDown: routine = StartCoroutine(DownRoutine(sweepDownTime)); break;
+            case HitType.Launch:    routine = StartCoroutine(DownRoutine(downTime, HitType.Launch)); break;
+            case HitType.KnockDown: routine = StartCoroutine(DownRoutine(sweepDownTime, HitType.KnockDown)); break;
             case HitType.HeavyHead: routine = StartCoroutine(DizzyRoutine()); break;
             default:                routine = StartCoroutine(StunRoutine(type)); break;
         }
@@ -479,21 +479,25 @@ public class EnemyAI : MonoBehaviour
         EnterCircle();
     }
 
-    IEnumerator DownRoutine(float lyingTime)
+    // fallReaction: Launch = the normal fall (counters, crescent kick), KnockDown = the leg sweep's own fall
+    IEnumerator DownRoutine(float lyingTime, HitType fallReaction)
     {
         state = State.Down;
         health.IsDown = true;
         CanBeStomped = false;
         downTimer = lyingTime;
-        enemyAnimator.PlayReaction(HitType.Launch);
+        enemyAnimator.PlayReaction(fallReaction);
 
-        // Lie there. Once the fall has settled, the player may stomp (each stomp extends the time)
+        // Lie there. Once the fall has settled, the player may stomp (each stomp extends the time).
+        // If a stomp reaction is still playing when the time runs out, let it finish before getting up.
         float elapsed = 0f;
-        while (downTimer > 0f)
+        float reactionWait = 0f;
+        while (downTimer > 0f || (enemyAnimator.IsPlayingStompReaction && reactionWait < 3f))
         {
             float dt = Time.deltaTime;
             elapsed += dt;
             downTimer -= dt;
+            reactionWait = downTimer > 0f ? 0f : reactionWait + dt;
             CanBeStomped = elapsed >= stompableAfter;
             yield return null;
         }
@@ -522,10 +526,12 @@ public class EnemyAI : MonoBehaviour
         EnterCircle();
     }
 
-    // Called by the player's stomp: keeps the enemy on the ground a little longer
+    // Called by the player's stomp (also on a killing stomp): keeps the enemy on the ground a little longer
+    // and plays the stomp reaction
     public void OnStomped()
     {
         downTimer = Mathf.Max(downTimer, stompExtendTime);
+        if (state == State.Down) enemyAnimator.PlayStompReaction();
     }
 
     // ---------- Helpers ----------

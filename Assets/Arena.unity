@@ -638,7 +638,7 @@ MonoBehaviour:
     range: 1.2
   - name: Right Head Kick
     sequence: Y
-    animState: KickHead
+    animState: Kick1
     hitType: 0
     useHitEvent: 1
     windup: 0.14
@@ -653,7 +653,7 @@ MonoBehaviour:
     range: 1.7
   - name: Left Rib Kick
     sequence: YY
-    animState: KickRib
+    animState: Kick2
     hitType: 4
     useHitEvent: 1
     windup: 0
@@ -668,7 +668,7 @@ MonoBehaviour:
     range: 1.6
   - name: Spinning Front Kick
     sequence: YYY
-    animState: KickSpin
+    animState: Kick3
     hitType: 2
     useHitEvent: 1
     windup: 0.2
