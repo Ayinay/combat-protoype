@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -98,6 +99,7 @@ public class PlayerCombat : MonoBehaviour
     [SerializeField] float hitStunTime = 0.35f;
 
     [Header("Juice")]
+    [SerializeField] float minHitPause = 0.07f;      // every hit freezes the game at least this long (real seconds), and the enemy only reacts when the freeze ends. 0 = use each move's own Hit Stop Time
     [SerializeField] float killHitStopTime = 0.12f;
     [SerializeField] float killShakeAmount = 0.35f;
     [SerializeField] float shakeTime = 0.15f;
@@ -109,6 +111,10 @@ public class PlayerCombat : MonoBehaviour
     PlayerHealth playerHealth;
     PlayerAnimator playerAnimator;
     CharacterController controller;
+    float hitStopUntil;                                  // real time at which the current hit-stop ends
+    Coroutine hitStopRoutine;
+    readonly List<Health> hitList = new List<Health>();  // enemies caught by the attack being resolved
+    readonly List<Vector3> hitDirs = new List<Vector3>();
     State state = State.Idle;
     Coroutine action;
 
@@ -200,6 +206,7 @@ public class PlayerCombat : MonoBehaviour
         playerHealth.OnDamaged -= OnPlayerDamaged;
         playerHealth.OnKnockedDown -= OnPlayerKnockedDown;
         Time.timeScale = 1f; // never leave the game stuck in slow motion
+        hitStopRoutine = null;
     }
 
     // Called by PlayerAnimationEvents when a clip reaches its "OnHitFrame" event
@@ -533,11 +540,13 @@ public class PlayerCombat : MonoBehaviour
 
     void DoHit(ComboMove move)
     {
-        bool anyHit = false;
         bool anyKill = false;
         float nearestDist = float.MaxValue;
         float nearestAngle = 0f;
 
+        // First work out everyone this attack reaches
+        hitList.Clear();
+        hitDirs.Clear();
         foreach (Health h in FindObjectsByType<Health>(FindObjectsSortMode.None))
         {
             if (h.IsDead || h.IsDown) continue;
@@ -552,10 +561,12 @@ public class PlayerCombat : MonoBehaviour
             if (dist > move.range) continue;
             if (angle > punchAngle) continue;
 
-            Vector3 dir = dist > 0.01f ? to / dist : transform.forward;
-            anyHit = true;
-            if (h.TakeDamage(move.damage, dir * move.knockback, move.hitType)) anyKill = true;
+            hitList.Add(h);
+            hitDirs.Add(dist > 0.01f ? to / dist : transform.forward);
+            if (h.WouldDie(move.damage)) anyKill = true;
         }
+
+        bool anyHit = hitList.Count > 0;
 
         if (debugHits)
         {
@@ -564,9 +575,13 @@ public class PlayerCombat : MonoBehaviour
                            $"(this move reaches {move.range:0.0} m within {punchAngle:0} deg).");
         }
 
-        if (anyHit)
-            HitFeedback(anyKill ? killHitStopTime : move.hitStopTime,
-                        anyKill ? killShakeAmount : move.shakeAmount);
+        if (!anyHit) return;
+
+        // Impact: freeze the game, and everyone who was hit reacts when the freeze ends
+        float pause = HitPause(anyKill ? killHitStopTime : move.hitStopTime);
+        for (int i = 0; i < hitList.Count; i++)
+            hitList[i].TakeDamage(move.damage, hitDirs[i] * move.knockback, move.hitType, pause);
+        HitFeedback(pause, anyKill ? killShakeAmount : move.shakeAmount);
     }
 
     // ---------- Stomp ----------
@@ -636,10 +651,11 @@ public class PlayerCombat : MonoBehaviour
             Health h = target.GetComponent<Health>();
             if (h != null && !h.IsDead)
             {
-                bool kill = h.TakeDamage(stompDamage, Vector3.zero, HitType.Body);
-                target.OnStomped();
-                HitFeedback(kill ? killHitStopTime : stompHitStopTime,
-                            kill ? killShakeAmount : stompShakeAmount);
+                bool kill = h.WouldDie(stompDamage);
+                float pause = HitPause(kill ? killHitStopTime : stompHitStopTime);
+                h.TakeDamage(stompDamage, Vector3.zero, HitType.Body, pause);
+                target.OnStomped(pause);
+                HitFeedback(pause, kill ? killShakeAmount : stompShakeAmount);
             }
         }
 
@@ -781,8 +797,11 @@ public class PlayerCombat : MonoBehaviour
             float stop = special != null ? special.hitStopTime : counterHitStopTime;
             float shake = special != null ? special.shakeAmount : counterShakeAmount;
 
-            bool kill = target.GetComponent<Health>().TakeDamage(dmg, hitDir * kb, type);
-            HitFeedback(kill ? stop * 1.5f : stop, kill ? shake * 1.5f : shake);
+            Health targetHealth = target.GetComponent<Health>();
+            bool kill = targetHealth.WouldDie(dmg);
+            float pause = HitPause(kill ? stop * 1.5f : stop);
+            targetHealth.TakeDamage(dmg, hitDir * kb, type, pause);
+            HitFeedback(pause, kill ? shake * 1.5f : shake);
         }
 
         yield return new WaitForSeconds(special != null ? special.recovery : counterRecovery);
@@ -821,18 +840,25 @@ public class PlayerCombat : MonoBehaviour
         }
     }
 
+    // How long a hit freezes the game (and holds back the enemy's reaction): never less than minHitPause
+    float HitPause(float stopTime) => Mathf.Max(stopTime, minHitPause);
+
     void HitFeedback(float stopTime, float shake)
     {
-        StartCoroutine(HitStop(stopTime));
+        // Hits that land during a freeze extend it instead of cutting it short
+        hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + stopTime);
+        if (hitStopRoutine == null) hitStopRoutine = StartCoroutine(HitStop());
+
         if (CameraFollow.Instance != null)
             CameraFollow.Instance.Shake(shake, shakeTime);
     }
 
-    IEnumerator HitStop(float duration)
+    IEnumerator HitStop()
     {
         Time.timeScale = 0.05f;
-        yield return new WaitForSecondsRealtime(duration);
+        while (Time.unscaledTime < hitStopUntil) yield return null;
         Time.timeScale = 1f;
+        hitStopRoutine = null;
     }
 
     void OnDrawGizmosSelected()

@@ -527,11 +527,20 @@ public class EnemyAI : MonoBehaviour
     }
 
     // Called by the player's stomp (also on a killing stomp): keeps the enemy on the ground a little longer
-    // and plays the stomp reaction
-    public void OnStomped()
+    // and plays the stomp reaction once the hit pause (real seconds) is over
+    public void OnStomped(float reactionDelay = 0f)
     {
         downTimer = Mathf.Max(downTimer, stompExtendTime);
-        if (state == State.Down) enemyAnimator.PlayStompReaction();
+        if (state != State.Down) return;
+
+        if (reactionDelay > 0f) StartCoroutine(StompReactionAfter(reactionDelay));
+        else enemyAnimator.PlayStompReaction();
+    }
+
+    IEnumerator StompReactionAfter(float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+        enemyAnimator.PlayStompReaction();
     }
 
     // ---------- Helpers ----------

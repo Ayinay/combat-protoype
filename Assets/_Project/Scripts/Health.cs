@@ -68,8 +68,14 @@ public class Health : MonoBehaviour
         tintAmount = enemyColorAmount;
     }
 
-    // Returns true if this hit killed it
-    public bool TakeDamage(float amount, Vector3 knockback, HitType hitType = HitType.Head)
+    // Would this much damage kill it? (lets the attacker pick the longer "kill" pause before it hits)
+    public bool WouldDie(float amount) => !IsDead && current - amount <= 0f;
+
+    // Returns true if this hit killed it.
+    // reactionDelay (real seconds): the hit lands right away (damage, flash, squash, knockback), but the enemy
+    // only reacts (hit animation, losing its attack, dying) once this pause is over. The attacker's hit-stop
+    // freezes the game for the same time, so it reads as: impact, freeze, then the enemy reacts.
+    public bool TakeDamage(float amount, Vector3 knockback, HitType hitType = HitType.Head, float reactionDelay = 0f)
     {
         if (IsDead) return false;
 
@@ -88,9 +94,22 @@ public class Health : MonoBehaviour
             StartCoroutine(DieRoutine());
         }
 
+        if (reactionDelay > 0f) StartCoroutine(RaiseEventsAfter(reactionDelay, hitType));
+        else RaiseEvents();
+        return IsDead;
+    }
+
+    void RaiseEvents()
+    {
         OnDamaged?.Invoke();
         if (IsDead) OnDied?.Invoke();
-        return IsDead;
+    }
+
+    IEnumerator RaiseEventsAfter(float delay, HitType hitType)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+        LastHitType = hitType;
+        RaiseEvents();
     }
 
     IEnumerator DieRoutine()

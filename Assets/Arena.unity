@@ -132,6 +132,10 @@ PrefabInstance:
       value: HeavyDummy
       objectReference: {fileID: 0}
     - target: {fileID: 6226077065212950260, guid: 5d2763023114fc641bca8107a85dfafb, type: 3}
+      propertyPath: damage
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 6226077065212950260, guid: 5d2763023114fc641bca8107a85dfafb, type: 3}
       propertyPath: dizzyTime
       value: 3
       objectReference: {fileID: 0}
@@ -157,7 +161,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7375785276467724444, guid: 5d2763023114fc641bca8107a85dfafb, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.36045
+      value: 1.06
       objectReference: {fileID: 0}
     - target: {fileID: 7375785276467724444, guid: 5d2763023114fc641bca8107a85dfafb, type: 3}
       propertyPath: m_LocalPosition.z
@@ -585,7 +589,7 @@ MonoBehaviour:
     active: 0.06
     recovery: 0.2
     chainTime: 0.05
-    damage: 1
+    damage: 3
     knockback: 1
     hitStopTime: 0.04
     shakeAmount: 0.08
@@ -600,7 +604,7 @@ MonoBehaviour:
     active: 0.06
     recovery: 0.2
     chainTime: 0.06
-    damage: 1
+    damage: 3
     knockback: 1.5
     hitStopTime: 0.05
     shakeAmount: 0.1
@@ -610,13 +614,13 @@ MonoBehaviour:
     sequence: XXX
     animState: Hook
     hitType: 1
-    useHitEvent: 0
+    useHitEvent: 1
     windup: 0.12
     active: 0.08
     recovery: 0.2
     chainTime: 0.07
     damage: 1
-    knockback: 2
+    knockback: 5
     hitStopTime: 0.06
     shakeAmount: 0.14
     stepForward: 0.4
@@ -625,12 +629,12 @@ MonoBehaviour:
     sequence: XXXX
     animState: Uppercut
     hitType: 2
-    useHitEvent: 0
+    useHitEvent: 1
     windup: 0.16
     active: 0.1
     recovery: 0.2
     chainTime: 0.1
-    damage: 1
+    damage: 5
     knockback: 3
     hitStopTime: 0.08
     shakeAmount: 0.2
@@ -645,7 +649,7 @@ MonoBehaviour:
     active: 0.05
     recovery: 0.15
     chainTime: 0.08
-    damage: 5
+    damage: 7
     knockback: 2
     hitStopTime: 0.07
     shakeAmount: 0.18
@@ -660,7 +664,7 @@ MonoBehaviour:
     active: 0
     recovery: 0.3
     chainTime: 0.08
-    damage: 5
+    damage: 7
     knockback: 2.5
     hitStopTime: 0.07
     shakeAmount: 0.18
@@ -675,7 +679,7 @@ MonoBehaviour:
     active: 0.1
     recovery: 0.45
     chainTime: 0
-    damage: 5
+    damage: 10
     knockback: 3
     hitStopTime: 0.1
     shakeAmount: 0.3
@@ -705,7 +709,7 @@ MonoBehaviour:
     active: 0.08
     recovery: 0.2
     chainTime: 0
-    damage: 5
+    damage: 7
     knockback: 3
     hitStopTime: 0.08
     shakeAmount: 0.2
@@ -720,7 +724,7 @@ MonoBehaviour:
     active: 0.1
     recovery: 0.2
     chainTime: 0
-    damage: 7
+    damage: 10
     knockback: 6
     hitStopTime: 0.1
     shakeAmount: 0.3
@@ -735,7 +739,7 @@ MonoBehaviour:
     active: 0.1
     recovery: 0.2
     chainTime: 0
-    damage: 5
+    damage: 15
     knockback: 10
     hitStopTime: 0.1
     shakeAmount: 0.35
@@ -747,7 +751,7 @@ MonoBehaviour:
   hitEventTimeout: 1.2
   debugHits: 0
   counterRange: 8
-  counterDamage: 10
+  counterDamage: 12
   counterKnockback: 14
   counterLungeSpeed: 45
   counterStopDistance: 1.5
@@ -764,7 +768,7 @@ MonoBehaviour:
     impactDelay: 0.16
     stopDistance: 1.6
     lungeSpeed: 45
-    damage: 10
+    damage: 12
     knockback: 10
     recovery: 0.35
     hitStopTime: 0.12
@@ -777,7 +781,7 @@ MonoBehaviour:
     impactDelay: 0.1
     stopDistance: 1.6
     lungeSpeed: 45
-    damage: 10
+    damage: 12
     knockback: 10
     recovery: 0.35
     hitStopTime: 0.12
@@ -790,14 +794,14 @@ MonoBehaviour:
     impactDelay: 0.16
     stopDistance: 1.6
     lungeSpeed: 45
-    damage: 10
+    damage: 12
     knockback: 10
     recovery: 0.45
     hitStopTime: 0.1
     shakeAmount: 0.3
   stompRange: 2.5
   stompStandDistance: 1
-  stompDamage: 20
+  stompDamage: 15
   stompUsesHitEvent: 1
   stompWindup: 0.35
   stompRecovery: 0.45
@@ -813,6 +817,7 @@ MonoBehaviour:
   kickUpDuration: 1
   postKickUpGrace: 0.4
   hitStunTime: 0.35
+  minHitPause: 0.05
   killHitStopTime: 0.12
   killShakeAmount: 0.35
   shakeTime: 0.15
@@ -917,6 +922,67 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1034880508
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4127248232216146178, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_Name
+      value: Dummy
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -3.14
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.98
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.28287
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4779224407559524098, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8243912773053282666, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
+      propertyPath: damage
+      value: 8
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f359e06d03ee42e459312c55b27244fb, type: 3}
 --- !u!1001 &1731215423
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1166,3 +1232,4 @@ SceneRoots:
   - {fileID: 1797271759}
   - {fileID: 775959322}
   - {fileID: 75666797}
+  - {fileID: 1034880508}
