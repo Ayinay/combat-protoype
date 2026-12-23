@@ -131,10 +131,11 @@ public class PlayerCombat : MonoBehaviour
         new ComboMove { name = "Left Hook",           sequence = "XXX",   animState = "Hook",         hitType = HitType.Body,      windup = 0.12f, active = 0.08f, recovery = 0.26f, chainTime = 0.07f, damage = 12f, knockback = 2f,   hitStopTime = 0.06f, shakeAmount = 0.14f, stepForward = 0.4f, range = 1.4f },
         new ComboMove { name = "Right Uppercut",      sequence = "XXXX",  animState = "Uppercut",     hitType = HitType.HeavyHead, windup = 0.16f, active = 0.10f, recovery = 0.35f, chainTime = 0.10f, damage = 14f, knockback = 3f,   hitStopTime = 0.08f, shakeAmount = 0.20f, stepForward = 0.5f, range = 1.4f },
 
-        // Kick chain (these rely on the "OnHitFrame" event inside each clip)
-        new ComboMove { name = "Right Head Kick",     sequence = "Y",     animState = "KickHead",     hitType = HitType.HeavyHead, useHitEvent = true, active = 0.08f, recovery = 0.30f, chainTime = 0.08f, damage = 12f, knockback = 2f,   hitStopTime = 0.07f, shakeAmount = 0.18f, stepForward = 0.5f, range = 1.7f },
-        new ComboMove { name = "Left Rib Kick",       sequence = "YY",    animState = "KickRib",      hitType = HitType.HeavyBody, useHitEvent = true, active = 0.08f, recovery = 0.30f, chainTime = 0.08f, damage = 14f, knockback = 2.5f, hitStopTime = 0.07f, shakeAmount = 0.18f, stepForward = 0.4f, range = 1.6f },
-        new ComboMove { name = "Spinning Front Kick", sequence = "YYY",   animState = "KickSpin",     hitType = HitType.HeavyHead, useHitEvent = true, active = 0.10f, recovery = 0.55f, chainTime = 0f,    damage = 18f, knockback = 3f,   hitStopTime = 0.10f, shakeAmount = 0.30f, stepForward = 0.5f, range = 1.8f },
+        // Kick chain: Y, YY, YYY. Generic slots, so you can swap which clip each state plays.
+        // (these rely on the "OnHitFrame" event inside each clip)
+        new ComboMove { name = "Kick 1",              sequence = "Y",     animState = "Kick1",        hitType = HitType.HeavyHead, useHitEvent = true, active = 0.08f, recovery = 0.30f, chainTime = 0.08f, damage = 12f, knockback = 2f,   hitStopTime = 0.07f, shakeAmount = 0.18f, stepForward = 0.5f, range = 1.7f },
+        new ComboMove { name = "Kick 2",              sequence = "YY",    animState = "Kick2",        hitType = HitType.HeavyBody, useHitEvent = true, active = 0.08f, recovery = 0.30f, chainTime = 0.08f, damage = 14f, knockback = 2.5f, hitStopTime = 0.07f, shakeAmount = 0.18f, stepForward = 0.4f, range = 1.6f },
+        new ComboMove { name = "Kick 3",              sequence = "YYY",   animState = "Kick3",        hitType = HitType.HeavyHead, useHitEvent = true, active = 0.10f, recovery = 0.55f, chainTime = 0f,    damage = 18f, knockback = 3f,   hitStopTime = 0.10f, shakeAmount = 0.30f, stepForward = 0.5f, range = 1.8f },
 
         // Punch + kick finishers
         new ComboMove { name = "Leg Sweep",           sequence = "XY",    animState = "LegSweep",     hitType = HitType.KnockDown, useHitEvent = true, active = 0.10f, recovery = 0.50f, chainTime = 0f,    damage = 10f, knockback = 1f,   hitStopTime = 0.08f, shakeAmount = 0.15f, stepForward = 0.4f, range = 1.6f },
@@ -147,7 +148,7 @@ public class PlayerCombat : MonoBehaviour
     static CounterMove[] DefaultSpecialCounters() => new[]
     {
         new CounterMove { name = "Uppercut Counter", id = "HeavyRight",   animState = "Uppercut",      hitType = HitType.HeavyHead, useHitEvent = false, impactDelay = 0.16f, stopDistance = 1.1f, lungeSpeed = 45f, damage = 25f, knockback = 3f,  recovery = 0.35f, hitStopTime = 0.12f, shakeAmount = 0.30f },
-        new CounterMove { name = "Rib Kick Counter", id = "HeavyLeft",    animState = "KickRib",       hitType = HitType.HeavyBody, useHitEvent = true,                       stopDistance = 1.3f, lungeSpeed = 45f, damage = 22f, knockback = 3f,  recovery = 0.35f, hitStopTime = 0.12f, shakeAmount = 0.30f },
+        new CounterMove { name = "Kick 2 Counter",   id = "HeavyLeft",    animState = "Kick2",          hitType = HitType.HeavyBody, useHitEvent = true,                       stopDistance = 1.3f, lungeSpeed = 45f, damage = 22f, knockback = 3f,  recovery = 0.35f, hitStopTime = 0.12f, shakeAmount = 0.30f },
         new CounterMove { name = "Crescent Counter", id = "HeavyCharged", animState = "CrescentKick",  hitType = HitType.Launch,    useHitEvent = true,                       stopDistance = 1.5f, lungeSpeed = 45f, damage = 30f, knockback = 10f, recovery = 0.45f, hitStopTime = 0.15f, shakeAmount = 0.40f },
     };
 

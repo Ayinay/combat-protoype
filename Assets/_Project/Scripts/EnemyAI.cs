@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public enum AttackKind { LightKick, HeavyPunches }   // an old "HeavyCombo" setting (value 1) becomes HeavyPunches
@@ -32,6 +33,11 @@ public class EnemyAI : MonoBehaviour
     [SerializeField] float circleSpeed = 2.5f;
     [SerializeField] float turnSpeed = 540f;
     [SerializeField] float ringDistance = 4f;      // distance it likes to keep while circling
+
+    [Header("Spacing (keeps enemies from piling into one spot)")]
+    [SerializeField] float separationRadius = 3f;    // enemies closer than this push each other apart
+    [SerializeField] float separationStrength = 8f;  // push speed (m/s) when two enemies overlap; fades to 0 at the radius
+    [SerializeField] float separationSwirl = 0.6f;   // sideways slide around the other enemy, so a queue breaks up instead of jamming
 
     [Header("Attack (both kinds)")]
     [SerializeField] float attackDelayMin = 1.5f;  // random wait between attack attempts
@@ -68,7 +74,7 @@ public class EnemyAI : MonoBehaviour
     [SerializeField] float lightStunTime = 0.45f;     // head hits (kept short so combos can chain)
     [SerializeField] float bodyStunTime = 0.55f;
     [SerializeField] float heavyBodyStunTime = 0.9f;  // rib kick
-    [SerializeField] float dizzyTime = 2.2f;          // heavy head hit + dizzy, until it recovers
+    [SerializeField] float dizzyTime = 2.2f;          // heavy head hit + dizzy, until it recovers (any hit breaks it early)
     [SerializeField] float downTime = 1.6f;           // launched (counter, crescent kick): time lying before getting up
     [SerializeField] float sweepDownTime = 3f;        // leg sweep: time lying before getting up (the stomp window)
     [SerializeField] float getUpEndProgress = 0.9f;   // get-up counts as finished at this point of the clip
@@ -94,6 +100,19 @@ public class EnemyAI : MonoBehaviour
     float downTimer;
     int lastPunch = -1;
 
+    // Every active enemy, so each one can keep its distance from the others without searching the scene
+    static readonly List<EnemyAI> all = new List<EnemyAI>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetRegistry()
+    {
+        all.Clear();
+        nextSpawnId = 0;
+    }
+
+    static int nextSpawnId;   // gives each enemy a unique number, used to break exact-overlap ties
+    int spawnId;
+
     static HeavyPunch[] DefaultPunches() => new[]
     {
         new HeavyPunch { name = "Right Punch",         animState = "HeavyRight",   hitTime = 0.60f, recover = 0.40f, damage = 12f, reach = 1.7f, knockDown = false },
@@ -106,17 +125,28 @@ public class EnemyAI : MonoBehaviour
         controller = GetComponent<CharacterController>();
         health = GetComponent<Health>();
         enemyAnimator = GetComponent<EnemyAnimator>();
+        spawnId = nextSpawnId++;
 
         if (punches == null || punches.Length == 0) punches = DefaultPunches();
     }
 
-    void OnEnable() => health.OnDamaged += OnHurt;
-    void OnDisable() => health.OnDamaged -= OnHurt;
+    void OnEnable()
+    {
+        health.OnDamaged += OnHurt;
+        all.Add(this);
+    }
+
+    void OnDisable()
+    {
+        health.OnDamaged -= OnHurt;
+        all.Remove(this);
+    }
+
     void OnDestroy() => ReleaseToken();
 
     void Start()
     {
-        player = FindFirstObjectByType<PlayerHealth>();
+        player = FindAnyObjectByType<PlayerHealth>();
         if (player == null)
             Debug.LogWarning("EnemyAI: no PlayerHealth found. Add it to the Player object.");
     }
@@ -133,7 +163,8 @@ public class EnemyAI : MonoBehaviour
         if (state == State.Approach)
         {
             FaceDirection(dir);
-            controller.Move(dir * moveSpeed * Time.deltaTime);
+            Vector3 move = dir * moveSpeed + SeparationFromOthers();
+            controller.Move(Vector3.ClampMagnitude(move, moveSpeed + separationStrength) * Time.deltaTime);
             if (dist <= ringDistance) EnterCircle();
         }
         else if (state == State.Circle)
@@ -150,8 +181,9 @@ public class EnemyAI : MonoBehaviour
             // Sideways around the player, nudged in/out to hold the ring distance
             Vector3 tangent = new Vector3(-dir.z, 0f, dir.x) * circleDir;
             float radial = Mathf.Clamp(dist - ringDistance, -1f, 1f);
-            Vector3 move = tangent * circleSpeed + dir * radial * moveSpeed;
-            controller.Move(Vector3.ClampMagnitude(move, moveSpeed) * Time.deltaTime);
+            Vector3 move = Vector3.ClampMagnitude(tangent * circleSpeed + dir * radial * moveSpeed, moveSpeed)
+                         + SeparationFromOthers();
+            controller.Move(Vector3.ClampMagnitude(move, moveSpeed + separationStrength) * Time.deltaTime);
 
             if (dist > ringDistance + 3f) state = State.Approach;
 
@@ -166,6 +198,30 @@ public class EnemyAI : MonoBehaviour
         circleDir = Random.value < 0.5f ? -1f : 1f;
         flipTimer = Random.Range(2f, 5f);
         attackTimer = Random.Range(attackDelayMin, attackDelayMax);
+    }
+
+    // A velocity (m/s) that pushes this enemy away from nearby enemies, with a sideways slide so two enemies
+    // heading for the same spot go around each other instead of jamming. Zero when nobody is close.
+    Vector3 SeparationFromOthers()
+    {
+        Vector3 push = Vector3.zero;
+        for (int i = 0; i < all.Count; i++)
+        {
+            EnemyAI other = all[i];
+            if (other == null || other == this || other.health.IsDead) continue;
+
+            Vector3 away = transform.position - other.transform.position;
+            away.y = 0f;
+            float d = away.magnitude;
+            if (d >= separationRadius) continue;
+
+            // Exactly on top of each other: split in opposite directions
+            Vector3 awayDir = d > 0.01f ? away / d : (spawnId < other.spawnId ? transform.right : -transform.right);
+            float weight = 1f - d / separationRadius;
+            Vector3 swirl = new Vector3(-awayDir.z, 0f, awayDir.x) * separationSwirl;
+            push += (awayDir + swirl) * weight;
+        }
+        return Vector3.ClampMagnitude(push, 1f) * separationStrength;
     }
 
     void TryStartAttack(float dist)
@@ -369,10 +425,6 @@ public class EnemyAI : MonoBehaviour
         {
             // While knocked down, normal hits are ignored
             if (state == State.Down) return;
-
-            // Dizzy ones are only re-staggered by heavy hits and knockdowns
-            if (state == State.Dizzy &&
-                type != HitType.HeavyHead && type != HitType.Launch && type != HitType.KnockDown) return;
 
             // Armor: light hits hurt but don't interrupt an attack
             if (armorDuringAttack && state == State.Attack && (type == HitType.Head || type == HitType.Body)) return;
