@@ -89,7 +89,7 @@ AnimatorState:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: KickSpin
+  m_Name: Kick3
   m_Speed: 1.4
   m_CycleOffset: 0
   m_Transitions: []
@@ -285,7 +285,7 @@ AnimatorState:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: KickHead
+  m_Name: Kick1
   m_Speed: 1.5
   m_CycleOffset: 0
   m_Transitions: []
@@ -1093,7 +1093,7 @@ AnimatorState:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: KickRib
+  m_Name: Kick2
   m_Speed: 1.4
   m_CycleOffset: 0
   m_Transitions: []
