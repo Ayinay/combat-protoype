@@ -565,6 +565,22 @@ MonoBehaviour:
   battleStepSpeed: 2.4
   focusRange: 10
   postActionFacingHold: 0.4
+  crouchSpeed: 1.4
+  crouchHeight: 1.2
+  crouchTransitionMax: 1.5
+  jumpUpHeight: 0.9
+  jumpUpTakeoffDelay: 0.75
+  jumpUpFlightTime: 0.55
+  jumpForwardHeight: 0.9
+  jumpForwardTakeoffDelay: 0
+  jumpForwardFlightTime: 0.9
+  forwardJumpMinSpeed: 3
+  airAcceleration: 10
+  jumpUpState: JumpUp
+  jumpForwardState: JumpForward
+  standToCrouchState: StandToCrouch
+  crouchState: Crouch
+  crouchToStandState: CrouchToStand
   turnSpeed: 720
   gravity: -20
 --- !u!114 &775959324

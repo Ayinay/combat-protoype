@@ -83,6 +83,34 @@ public class PlayerAnimator : MonoBehaviour
         animator.CrossFadeInFixedTime(state, chained ? 0.05f : 0.12f);
     }
 
+    // Plays any state by name (jumping, crouching, ...), warning if the Animator doesn't have it
+    public void PlayState(string state, float fade = 0.1f)
+    {
+        if (animator == null) return;
+        if (!HasStateNamed(state))
+        {
+            Debug.LogWarning($"PlayerAnimator: no state named '{state}' in the Animator Controller.");
+            return;
+        }
+
+        ResetActionTriggers();
+        animator.CrossFadeInFixedTime(state, fade);
+    }
+
+    // Is this the state currently playing?
+    public bool IsInState(string state)
+    {
+        return animator != null && animator.GetCurrentAnimatorStateInfo(0).IsName(state);
+    }
+
+    // Is this state playing and still short of "upTo" (0 to 1) of its length?
+    public bool IsPlaying(string state, float upTo = 0.9f)
+    {
+        if (animator == null) return false;
+        AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
+        return info.IsName(state) && info.normalizedTime < upTo;
+    }
+
     // The combo is over: blend back to movement (unless we're already there)
     public void EndMove()
     {

@@ -109,6 +109,7 @@ public class PlayerCombat : MonoBehaviour
     InputAction attackAction, kickAction, counterAction, stompAction;
     PlayerMovement movement;
     PlayerHealth playerHealth;
+    PlayerStance stance;
     PlayerAnimator playerAnimator;
     CharacterController controller;
     float hitStopUntil;                                  // real time at which the current hit-stop ends
@@ -162,6 +163,7 @@ public class PlayerCombat : MonoBehaviour
     {
         movement = GetComponent<PlayerMovement>();
         playerHealth = GetComponent<PlayerHealth>();
+        stance = GetComponent<PlayerStance>();
         playerAnimator = GetComponent<PlayerAnimator>();
         controller = GetComponent<CharacterController>();
 
@@ -233,6 +235,13 @@ public class PlayerCombat : MonoBehaviour
             stompCandidate = FindStompTarget();
         }
 
+        // No attacking, countering or stomping in mid-air
+        if (movement != null && movement.IsAirborne)
+        {
+            pendingCounterUntil = 0f;
+            return;
+        }
+
         // Counter: pressed now, or pressed a moment ago and still waiting for the window to open
         bool canCounter = state == State.Idle || state == State.Attack;
         if (counterAction.WasPressedThisFrame() && canCounter)
@@ -264,7 +273,10 @@ public class PlayerCombat : MonoBehaviour
         }
 
         if (stompAction.WasPressedThisFrame() && CanStompNow())
+        {
+            if (stance != null) stance.SetBattle(true);
             Begin(StompRoutine(stompCandidate));
+        }
         else if (attackAction.WasPressedThisFrame())
             HandleComboInput('X');
         else if (kickAction.WasPressedThisFrame())
@@ -607,6 +619,9 @@ public class PlayerCombat : MonoBehaviour
     bool CanStompNow() =>
         stompCandidate != null && stompCandidate.CanBeStomped &&
         (state == State.Idle || state == State.Attack || state == State.Whiff);
+
+    // Is there a downed enemy to stomp right now? (A stomps if so, and jumps if not)
+    public bool CanStomp => CanStompNow();
 
     IEnumerator StompRoutine(EnemyAI target)
     {

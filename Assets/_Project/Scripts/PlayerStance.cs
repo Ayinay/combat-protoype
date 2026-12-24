@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Tracks whether the player is standing or in battle stance.
-//  - Any combat button (or getting hurt) enters battle stance.
+//  - Any combat button (or getting hurt) enters battle stance. (A and E, the stomp buttons, don't: a stomp enters
+//    stance itself, and A is also the jump button.)
 //  - Running (RT / Left Shift, handled in PlayerMovement), dying, or going a few seconds
 //    without a combat action leaves it.
 [RequireComponent(typeof(PlayerHealth))]
@@ -14,11 +15,13 @@ public class PlayerStance : MonoBehaviour
 
     InputAction combatAction;
     PlayerHealth health;
+    PlayerMovement movement;
     float idleTimer;
 
     void Awake()
     {
         health = GetComponent<PlayerHealth>();
+        movement = GetComponent<PlayerMovement>();
 
         // Any combat button pulls you into stance
         combatAction = new InputAction("AnyCombat", InputActionType.Button);
@@ -30,8 +33,6 @@ public class PlayerStance : MonoBehaviour
         combatAction.AddBinding("<Mouse>/rightButton");
         combatAction.AddBinding("<Keyboard>/k");
         combatAction.AddBinding("<Gamepad>/buttonEast");
-        combatAction.AddBinding("<Keyboard>/e");
-        combatAction.AddBinding("<Gamepad>/buttonSouth");
     }
 
     void OnEnable()
@@ -59,7 +60,8 @@ public class PlayerStance : MonoBehaviour
             return;
         }
 
-        if (combatAction.WasPressedThisFrame())
+        // (no attacking in mid-air, so no stance either)
+        if (combatAction.WasPressedThisFrame() && !(movement != null && movement.IsAirborne))
         {
             SetBattle(true);
             idleTimer = 0f;
