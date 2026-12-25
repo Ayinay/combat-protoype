@@ -12,6 +12,7 @@ public class HeavyPunch
     public string animState = "HeavyRight";    // name of the Animator state to play
     public string counterId = "";              // which counter answers this punch (empty = same as Anim State)
     public float hitTime = 0.6f;               // seconds from the start of the punch to the moment it lands
+    public float counterWindow = 0f;           // seconds before the hit that the counter window (the yellow flash) opens. 0 = use the enemy's own Counter Window
     public float recover = 0.5f;               // seconds after it lands before the enemy is active again
     public float damage = 12f;
     public float reach = 1.7f;                 // how far away the player can be and still get hit
@@ -117,7 +118,7 @@ public class EnemyAI : MonoBehaviour
     {
         new HeavyPunch { name = "Right Punch",         animState = "HeavyRight",   hitTime = 0.60f, recover = 0.40f, damage = 12f, reach = 1.7f, knockDown = false },
         new HeavyPunch { name = "Left Punch",          animState = "HeavyLeft",    hitTime = 0.55f, recover = 0.45f, damage = 12f, reach = 1.7f, knockDown = false },
-        new HeavyPunch { name = "Charged Right Punch", animState = "HeavyCharged", hitTime = 1.10f, recover = 0.60f, damage = 25f, reach = 1.9f, knockDown = true, knockback = 12f },
+        new HeavyPunch { name = "Charged Right Punch", animState = "HeavyCharged", hitTime = 1.10f, counterWindow = 0.60f, recover = 0.60f, damage = 25f, reach = 1.9f, knockDown = true, knockback = 12f },
     };
 
     void Awake()
@@ -360,7 +361,10 @@ public class EnemyAI : MonoBehaviour
         CurrentCounterId = string.IsNullOrEmpty(punch.counterId) ? punch.animState : punch.counterId;
         enemyAnimator.PlayState(punch.animState, 0.1f);
 
-        // Wind-up: keep facing and stepping toward the player; the counter window (yellow) opens before impact
+        // Wind-up: keep facing and stepping toward the player; the counter window (yellow) opens before impact.
+        // A punch can have its own window (the slow charged punch opens it early, during the pull-back).
+        float window = punch.counterWindow > 0f ? punch.counterWindow : counterWindow;
+        window = Mathf.Min(window, punch.hitTime);
         t = 0f;
         bool windowOpen = false;
         while (t < punch.hitTime)
@@ -370,7 +374,7 @@ public class EnemyAI : MonoBehaviour
             if (t < punch.hitTime - 0.12f) FaceDirection(FlatDirToPlayer());   // aim locks just before impact
             StepTowardPlayer();
 
-            if (!windowOpen && t >= punch.hitTime - counterWindow)
+            if (!windowOpen && t >= punch.hitTime - window)
             {
                 windowOpen = true;
                 CanBeCountered = true;
