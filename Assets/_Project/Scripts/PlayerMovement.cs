@@ -223,14 +223,14 @@ public class PlayerMovement : MonoBehaviour
             else if (crouch == CrouchPhase.Crouched) ExitCrouch();
         }
 
-        // Jump (A / Space). A stomps instead if there is a downed enemy to stomp.
+        // Jump (A / Space), but not in battle stance: there A is only the stomp button.
+        // Out of battle, A stomps instead if there is a downed enemy to stomp.
         bool jumpPressed = jumpKeyAction.WasPressedThisFrame() ||
                            (jumpPadAction.WasPressedThisFrame() && !(combat != null && combat.CanStomp));
-        if (jumpPressed && CanMove && alive && !IsAirborne && grounded &&
+        if (jumpPressed && !inBattle && CanMove && alive && !IsAirborne && grounded &&
             crouch != CrouchPhase.Entering && crouch != CrouchPhase.Exiting)
         {
-            StartJump(inBattle);
-            inBattle = false;
+            StartJump();
         }
 
         crouchLocked = crouch == CrouchPhase.Entering || crouch == CrouchPhase.Exiting;
@@ -378,9 +378,8 @@ public class PlayerMovement : MonoBehaviour
 
     // ---------- Jumping ----------
 
-    void StartJump(bool wasInBattle)
+    void StartJump()
     {
-        if (wasInBattle && stance != null) stance.SetBattle(false);
         if (crouch != CrouchPhase.Standing) StandUp(false);   // the jump animation takes over from the crouch
 
         bool forward = currentSpeed >= forwardJumpMinSpeed;

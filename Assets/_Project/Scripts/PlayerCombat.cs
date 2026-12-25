@@ -243,8 +243,9 @@ public class PlayerCombat : MonoBehaviour
         }
 
         // Counter: pressed now, or pressed a moment ago and still waiting for the window to open
+        // (the counter button only works in battle stance; outside it, B is free to be the interact button)
         bool canCounter = state == State.Idle || state == State.Attack;
-        if (counterAction.WasPressedThisFrame() && canCounter)
+        if (counterAction.WasPressedThisFrame() && canCounter && (stance == null || stance.InBattle))
             pendingCounterUntil = Time.time + counterBuffer;
 
         if (pendingCounterUntil > 0f)

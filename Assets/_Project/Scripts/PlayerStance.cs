@@ -2,8 +2,10 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Tracks whether the player is standing or in battle stance.
-//  - Any combat button (or getting hurt) enters battle stance. (A and E, the stomp buttons, don't: a stomp enters
-//    stance itself, and A is also the jump button.)
+//  - The attack and kick buttons (or getting hurt) enter battle stance.
+//  - The stomp buttons (A, E) and the counter buttons (B, K, right mouse) don't: a stomp enters stance itself, A is
+//    also the jump button out of battle, and B is the interact button out of battle. The counter only works in stance,
+//    and pressing it keeps the stance alive.
 //  - Running (RT / Left Shift, handled in PlayerMovement), dying, or going a few seconds
 //    without a combat action leaves it.
 [RequireComponent(typeof(PlayerHealth))]
@@ -13,7 +15,8 @@ public class PlayerStance : MonoBehaviour
 
     public bool InBattle { get; private set; }
 
-    InputAction combatAction;
+    InputAction combatAction;     // attack and kick: pulls you into stance
+    InputAction counterAction;    // counter: never starts a stance, only keeps one going
     PlayerHealth health;
     PlayerMovement movement;
     float idleTimer;
@@ -23,21 +26,25 @@ public class PlayerStance : MonoBehaviour
         health = GetComponent<PlayerHealth>();
         movement = GetComponent<PlayerMovement>();
 
-        // Any combat button pulls you into stance
+        // Attack and kick pull you into stance
         combatAction = new InputAction("AnyCombat", InputActionType.Button);
         combatAction.AddBinding("<Mouse>/leftButton");
         combatAction.AddBinding("<Keyboard>/j");
         combatAction.AddBinding("<Gamepad>/buttonWest");
         combatAction.AddBinding("<Keyboard>/l");
         combatAction.AddBinding("<Gamepad>/buttonNorth");
-        combatAction.AddBinding("<Mouse>/rightButton");
-        combatAction.AddBinding("<Keyboard>/k");
-        combatAction.AddBinding("<Gamepad>/buttonEast");
+
+        // Counter: the same buttons as PlayerCombat's counter
+        counterAction = new InputAction("CounterKeepAlive", InputActionType.Button);
+        counterAction.AddBinding("<Mouse>/rightButton");
+        counterAction.AddBinding("<Keyboard>/k");
+        counterAction.AddBinding("<Gamepad>/buttonEast");
     }
 
     void OnEnable()
     {
         combatAction.Enable();
+        counterAction.Enable();
         health.OnDamaged += OnHurt;
         health.OnKnockedDown += OnKnockedDown;
     }
@@ -45,6 +52,7 @@ public class PlayerStance : MonoBehaviour
     void OnDisable()
     {
         combatAction.Disable();
+        counterAction.Disable();
         health.OnDamaged -= OnHurt;
         health.OnKnockedDown -= OnKnockedDown;
     }
@@ -66,6 +74,10 @@ public class PlayerStance : MonoBehaviour
             SetBattle(true);
             idleTimer = 0f;
         }
+
+        // Countering keeps the stance going, but never starts one
+        if (InBattle && counterAction.WasPressedThisFrame())
+            idleTimer = 0f;
 
         if (InBattle)
         {
