@@ -82,7 +82,7 @@ public class EnemyAI : MonoBehaviour
 
     [Header("Stomp")]
     [SerializeField] float stompableAfter = 0.5f;     // lying time before it can be stomped (let the fall finish)
-    [SerializeField] float stompExtendTime = 1.0f;    // each stomp keeps it down at least this much longer
+    [SerializeField] float stompExtendTime = 1.0f;    // the stomp keeps it down at least this much longer (so its reaction can play out)
 
     public bool CanBeCountered { get; private set; }
     public bool CanBeStomped { get; private set; }
@@ -99,6 +99,7 @@ public class EnemyAI : MonoBehaviour
     float circleDir = 1f;
     float flipTimer;
     float downTimer;
+    bool stomped;   // a downed enemy can only be stomped once per knockdown
     int lastPunch = -1;
 
     // Every active enemy, so each one can keep its distance from the others without searching the scene
@@ -489,10 +490,11 @@ public class EnemyAI : MonoBehaviour
         state = State.Down;
         health.IsDown = true;
         CanBeStomped = false;
+        stomped = false;
         downTimer = lyingTime;
         enemyAnimator.PlayReaction(fallReaction);
 
-        // Lie there. Once the fall has settled, the player may stomp (each stomp extends the time).
+        // Lie there. Once the fall has settled, the player may stomp (once; the stomp extends the time).
         // If a stomp reaction is still playing when the time runs out, let it finish before getting up.
         float elapsed = 0f;
         float reactionWait = 0f;
@@ -502,7 +504,7 @@ public class EnemyAI : MonoBehaviour
             elapsed += dt;
             downTimer -= dt;
             reactionWait = downTimer > 0f ? 0f : reactionWait + dt;
-            CanBeStomped = elapsed >= stompableAfter;
+            CanBeStomped = !stomped && elapsed >= stompableAfter;
             yield return null;
         }
 
@@ -530,10 +532,12 @@ public class EnemyAI : MonoBehaviour
         EnterCircle();
     }
 
-    // Called by the player's stomp (also on a killing stomp): keeps the enemy on the ground a little longer
-    // and plays the stomp reaction once the hit pause (real seconds) is over
+    // Called by the player's stomp (also on a killing stomp): uses up the enemy's one stomp, keeps it on the ground
+    // a little longer, and plays the stomp reaction once the hit pause (real seconds) is over
     public void OnStomped(float reactionDelay = 0f)
     {
+        stomped = true;          // that was its one stomp: no prompt, no second stomp, until it has gotten up and been knocked down again
+        CanBeStomped = false;
         downTimer = Mathf.Max(downTimer, stompExtendTime);
         if (state != State.Down) return;
 
